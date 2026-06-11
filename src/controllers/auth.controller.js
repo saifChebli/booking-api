@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt'
 import { generateToken } from '../utils/generateToken.js'
 // Workflow : Validate --> Check Email --> Hash Password --> Generate Token --> Save User --> Send Email --> Return Response
 import { sendVerificationEmail } from '../services/email.service.js'
+import { env } from '../config/env.js'
 
 // Register
 export const register = async (req , res) => {
@@ -43,9 +44,21 @@ export const register = async (req , res) => {
 
 export const verification = async (req , res) => {
     try {
-        
+        const { verificationToken } = req.params
+
+        const user = await User.findOne({verificationToken})
+
+        if(!user) return res.status(400).json({message : 'Invalid verification token'})
+
+        user.isVerified = true
+        user.verificationToken = null
+
+        await user.save()
+
+        res.status(200).json({message : 'Account verified successfully'})
     } catch (error) {
-        
+        console.log(error)
+         res.status(500).json({message : 'Internal server error'})
     }
 }
 
@@ -75,11 +88,18 @@ export const login = async (req , res) => {
 
         // HttpOnly Cookie
 
+        res.cookie("accessToken" , token , {
+            httpOnly : true, // prevents Javascript from accessing the cookie
+            secure : env.NODE_ENV === "production", // Development : localhost uses HTTP / Production : website should use HTTPS
+            sameSite : "strict", // Cookie is sent only when the request comes from the same site
+            maxAge : 3600000 // 1 hour
+        })
+
 
         res.status(200).json({
             success : true,
             message : 'Login successful',
-            token ,
+            // token , // We don't need to send JWT in response body if we use cookies
             user : {
                 id : user._id,
                 fullName : user.fullName,
@@ -96,8 +116,12 @@ export const login = async (req , res) => {
 // Logout
 export const logout = async (req , res) => {
     try {
-        
+        res.clearCookie("accessToken")
+        return res.status(200).json({
+            success : true,
+            message : "Logged out successfully"
+        })
     } catch (error) {
-        
+        res.status(500).json({message : 'Internal server error'})
     }
 }

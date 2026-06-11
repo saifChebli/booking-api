@@ -4,19 +4,24 @@ import cors from 'cors'
 import morgan from 'morgan'
 import { env } from './config/env.js'
 import authRoutes from './routes/auth.route.js'
+import userRoutes from './routes/user.route.js'
+import cookieParser from 'cookie-parser' // Read JWT that stored in cookies
 
 const app = express()
 
 
 // Middlewares
 app.use(express.json()) // Built-in middleware
-app.use(cors())
+app.use(cors({
+    origin : env.CLIENT_URL,
+    credentials : true // Ready to use http-only cookies
+}))
 app.use(morgan('combined'))
-
+app.use(cookieParser())
 
 // Routes
 app.use(authRoutes)
-
+app.use(userRoutes)
 
 
 
